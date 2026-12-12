@@ -1,0 +1,2 @@
+Copiados 3000000 bytes con transferTo() en 4.6 ms
+cmp: identicos

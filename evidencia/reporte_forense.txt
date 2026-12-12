@@ -1,0 +1,74 @@
+Java 21.0.13.1 | SO Linux | usuario nobody
+
+--- E0 Camino feliz: 1 MB por Pipeline (pipe 4096) y verificación del cifrado
+estado=OK total=1000051 emitidos=1000051 enDisco=1000051 tiempo=34.0 ms
+descifrado == original ? true
+descriptores abiertos antes/después: 5 / 5
+--- E1 Carpeta operativa sin permisos de escritura al iniciar
+permisos de procesados/: r-xr-xr-x
+capturada: krause.datapipe.excepciones.AccesoCarpetaDenegadoException -> Permisos insuficientes en /tmp/kw/ensayo/e1/procesados (POSIX: r-xr-xr-x)
+el programa siguió vivo y devolvió el control al operador.
+--- E2 Permisos de la carpeta de salida retirados en caliente (entre archivos)
+>>> chmod 555 procesados/ aplicado tras el primer archivo
+log1.log  PIPELINE  OK                   Sin errores (total=200003, huérfanos=0)
+log2.log  PIPELINE  RECEPTOR_ABORTADO    FallaPersistenciaException: No se pudo abrir el canal de escritura /tmp/kw/ensayo/e2/procesados/log2.log.cif [causa: AccessDeniedException: /tmp/kw/ensayo/e2/procesados/log2.log.cif] | Emisor: El receptor dejó de leer: Pipe closed (total=200003, huérfanos=200003)
+log3.log  PIPELINE  RECEPTOR_ABORTADO    FallaPersistenciaException: No se pudo abrir el canal de escritura /tmp/kw/ensayo/e2/procesados/log3.log.cif [causa: AccessDeniedException: /tmp/kw/ensayo/e2/procesados/log3.log.cif] | Emisor: El receptor dejó de leer: Pipe closed (total=200003, huérfanos=195395)
+descriptores abiertos antes/después: 5 / 5
+errores/ contiene: log2.log.huerfano (200003 bytes)
+errores/ contiene: log3.log.huerfano (195395 bytes)
+--- E3 El hilo Analizador (receptor) colapsa a mitad de camino
+estado    : RECEPTOR_ABORTADO
+detalle   : IOException: Fallo físico simulado del analizador en el byte 50176 | Emisor: El receptor dejó de leer: Pipe closed
+total=300028  emitidos(al pipe)=53760  huérfanos(desviados a errores/)=246268  total==emitidos+huérfanos: true
+en disco  : 49152 bytes (lo emitido y no escrito sigue en el original de ingesta/)
+descriptores abiertos antes/después: 5 / 5
+--- E4 interrupt() manual sobre el hilo Analizador
+estado    : RECEPTOR_ABORTADO
+detalle   : InterruptedIOException: null | Emisor: El receptor dejó de leer: Pipe closed
+total=1000051  emitidos(al pipe)=64512  huérfanos(desviados a errores/)=935539  total==emitidos+huérfanos: true
+en disco  : 64000 bytes (lo emitido y no escrito sigue en el original de ingesta/)
+descriptores abiertos antes/después: 5 / 5
+--- E5 Disco lleno (/dev/full) y excepción suprimida al cerrar
+primaria  : Falla al volcar a disco /tmp/kw/ensayo/lleno.bin: No space left on device
+causa raíz: java.io.IOException: No space left on device
+suprimidas: 1
+   suprimida: Falla al volcar a disco /tmp/kw/ensayo/lleno.bin: No space left on device
+descriptores abiertos antes/después: 5 / 5
+--- E6 Una excepción primaria y dos fallas de cierre (suprimidas)
+   cerrando canalB (y falla al cerrar)
+   cerrando canalA (y falla al cerrar)
+primaria  : lectura corrupta (excepción primaria)
+suprimida : close() falló en canalB
+suprimida : close() falló en canalA
+--- E7 Anti-patrón: write() de 2000 bytes y read() en el mismo hilo (Deadlock)
+estado tras 1,5 s: TIMED_WAITING
+   en java.base/java.lang.Object.wait0(Native Method)
+   en java.base/java.lang.Object.wait(Object.java:366)
+   en java.base/java.io.PipedInputStream.awaitSpace(PipedInputStream.java:279)
+   en java.base/java.io.PipedInputStream.receive(PipedInputStream.java:237)
+   en java.base/java.io.PipedOutputStream.write(PipedOutputStream.java:154)
+   el hilo salió por: java.io.InterruptedIOException
+rescatado con interrupt(); sigue vivo? false
+--- E8 Fast-Path Zero-Copy con un archivo de 60 MB (umbral 50 MB)
+telemetria.bin vía ZERO-COPY -> OK (62914560 bytes copiados)
+copia idéntica byte a byte: true
+transferTo (Zero-Copy): 19.5 ms | bucle ByteBuffer 8 KB: 83.5 ms (medición indicativa, una sola corrida)
+descriptores abiertos antes/después: 5 / 5
+--- E9 Métricas: 16 MB por un pipe, bloques de 512 B, según el tamaño del buffer circular
+buffer pipe  | tiempo ms | MB/s     | esperas emisor   | esperas receptor
+1024         | 63        | 255.6    | 12181            | 20586           
+4096         | 27        | 598.1    | 3228             | 10167           
+65536        | 30        | 526.4    | 232              | 3305            
+
+=== MATRIZ DE RESILIENCIA (resumen) ===
+ID   | Escenario                          | Excepción capturada                          | Recursos liberados / servidor
+E0   | Camino feliz (1 MB)                | ninguna                                      | OK; fds 5->5; descifrado idéntico=true
+E1   | Carpeta sin permisos al iniciar    | AccesoCarpetaDenegadoException               | No se abrió ningún recurso; servidor vivo
+E2   | chmod 555 en caliente              | FallaPersistenciaException (AccessDenied) vía receptor | Archivos 2 y 3 desviados a errores/; fds 5->5; motor siguió
+E3   | Receptor colapsa (byte 50000)      | IOException -> PipeRotoException en el emisor | huérfanos=246268 B desviados; fds 5->5
+E4   | interrupt() sobre el receptor      | InterruptedIOException / ClosedByInterruptException | huérfanos=935539 B; fds 5->5
+E5   | Disco lleno (/dev/full)            | FallaPersistenciaException (causa: No space left on device) | Canal cerrado por try-with-resources; fds 5->5
+E6   | 1 primaria + 2 fallas de cierre    | IOException + 2 suprimidas                   | Ambos recursos cerrados en orden inverso; nada se pierde
+E7   | Pipe en un solo hilo (2000 B)      | InterruptedIOException (tras rescate)        | Hilo bloqueado en write(); se rescata con interrupt()
+E8   | Archivo 60 MB > umbral 50 MB       | ninguna (Fast-Path ZERO-COPY)                | Copia idéntica=true; 20 ms vs 84 ms; fds 5->5
+E9   | Comparativa de buffer 1024/4096/64K | ninguna                                      | Ver tabla E9: más buffer, menos esperas (bloqueos) de los hilos
