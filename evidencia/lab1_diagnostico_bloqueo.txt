@@ -1,0 +1,10 @@
+Iniciando escritura...
+Estado del hilo tras 1,5 s: TIMED_WAITING
+   en java.base/java.lang.Object.wait0(Native Method)
+   en java.base/java.lang.Object.wait(Object.java:366)
+   en java.base/java.io.PipedInputStream.awaitSpace(PipedInputStream.java:279)
+   en java.base/java.io.PipedInputStream.receive(PipedInputStream.java:237)
+   en java.base/java.io.PipedOutputStream.write(PipedOutputStream.java:154)
+El hilo salió por: java.io.InterruptedIOException
+Tras interrupt(), el hilo sigue vivo? false
+Corregido: se leyeron 2000 bytes sin bloqueo.

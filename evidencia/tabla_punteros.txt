@@ -1,0 +1,15 @@
+== Tabla de punteros del bucle operativo (capacity=32) ==
+| Paso                                             | position | limit | capacity |
+| FASE 1 - allocate(32)  [modo escritura]          |        0 |    32 |       32 |
+| FASE 1 - put de 20 bytes                         |       20 |    32 |       32 |
+| FASE 2 - flip()  [modo lectura]                  |        0 |    20 |       32 |
+| FASE 2 - canal.write() acepta solo 12 bytes      |       12 |    20 |       32 |
+| FASE 3 - compact()  [vuelve a escritura, conserva 8] |        8 |    32 |       32 |
+| FASE 3 - put de 10 bytes más (8 viejos + 10 nuevos) |       18 |    32 |       32 |
+| FASE 2 (otra vuelta) - flip()                    |        0 |    18 |       32 |
+| FASE 2 - canal.write() hasta vaciar              |       18 |    18 |       32 |
+| FASE 3 - clear()  [position=0, limit=capacity]   |        0 |    32 |       32 |
+
+== Sección III, pregunta 2: capacity=128 y 40 bytes de texto ==
+Antes de flip():   position=40 limit=128
+Después de flip(): position=0 limit=40
